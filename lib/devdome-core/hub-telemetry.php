@@ -246,7 +246,7 @@ if (!function_exists('devdcorev1_telemetry_text')) {
     /** The consent sentence shown next to the box; the readme's External services entry says the same in substance. */
     function devdcorev1_telemetry_text()
     {
-        return 'Off until you turn it on. When on, the plugin sends one report to devdome.com after a job finishes: the plugin, library, WordPress and PHP versions, whether this is a multisite, a hashed site id (never your address), the names and versions of your active plugins and theme, the job type, how long it took and a failure code if it failed. Never file contents, paths, emails or your site address. Untick to stop.';
+        return 'Off until you turn it on. When on, the plugin sends one report to devdome.com after a job finishes: the plugin, library, WordPress and PHP versions, whether this is a multisite, a hashed site id (never your address), the names and versions of your active plugins and theme, the job type, how long it took in total and per step (step names such as "database" or "files", chosen by the plugin) and a failure code if it failed. Never file contents, paths, emails or your site address. Untick to stop.';
     }
 }
 

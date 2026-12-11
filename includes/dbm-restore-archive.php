@@ -3572,6 +3572,12 @@ function devdback_restore_tick_commit($job)
         devdback_db_drop_shadow_by_prefix($job['shadow_prefix']);
         return devdback_restore_abort($job, 'The grouped table swap failed (' . $wpdb->last_error . '). Your live tables were left untouched.');
     }
+    // THE EVENT THAT DRIVES THIS RESTORE ON IS PUT BACK AT ONCE: WordPress keeps its calendar in the options table, and
+    // the table that just came in is the backup's, which holds no pending devdback_pump. A host timeout in the file
+    // swap below then left a restore nobody continued, with the other plugins muted (Codex review, 10 Dec 2026).
+    if (function_exists('devdback_pump_schedule')) {
+        devdback_pump_schedule();
+    }
     $job['db_swapped'] = 1;
     if (!devdback_restore_job_set($job)) {
         // The swap happened but could not be recorded: a later tick would not know and would replay it. Put the
@@ -6064,7 +6070,7 @@ function devdback_match_tree_perms($staged, $live)
         }
     }
     if ($missed > 0 && function_exists('devdback_log')) {
-        devdback_log('restore_perms_partial', sprintf('Could not set the file permissions on %d restored items in %s. If the site cannot read them, fix the ownership of that folder.', $missed, basename((string) $live)), 'warning');
+        devdback_log('restore_perms_partial', sprintf('Could not set the file permissions on %d restored items in %s. If the site cannot read them, fix the ownership of that folder.', $missed, basename((string) $live)), 'warn'); // ('warning' is no level of the log: the line was filed as info; full read, 11 Dec 2026)
     }
     return $missed; // the callers put the number into the restore result (Codex round 4): a log line alone is not seen
 }

@@ -773,7 +773,7 @@
         var pct = widths[s.phase] || (s.phase === 'done' ? 100 : 50);
         if (s.phase === 'done' || (s.phase === 'cancelled' && s.trial_result)) { pct = 100; } // a finished trial run is finished
         setBar('rst-fill', 'rst-progressbar', pct);
-        var extra = s.files_done ? ' · ' + Number(s.files_done).toLocaleString() + ' files staged' : '';
+        var extra = s.files_done ? ' · ' + fmt(T('filesStaged', '{n} files staged'), { n: Number(s.files_done).toLocaleString() }) : '';
         var hb = s.updated ? ' · ' + fmt(T('lastHeartbeat', 'last heartbeat {s}s ago'), { s: Math.max(0, Math.round(Date.now() / 1000 - s.updated)) }) : '';
         var elapsed = s.started ? ' · ' + fmt(T('elapsedLine', 'elapsed {s}s'), { s: Math.max(0, Math.round(Date.now() / 1000 - s.started)) }) : '';
         rstTxt.textContent = (s.trial ? T('trialPrefix', 'Trial run, nothing is changed: ') : '') + (s.label || s.phase) + extra;
@@ -787,10 +787,10 @@
         if (wrap) { wrap.classList.toggle('is-done', s.phase === 'done'); }
         if (s.phase === 'done') {
             rstTxt.textContent = T('restoreComplete', 'Restore complete. This site now matches the backup. You may need to log in again.');
-            rstMeta.innerHTML = '<a href="' + esc(location.pathname + location.search) + '">Reload this page</a>';
+            rstMeta.innerHTML = '<a href="' + esc(location.pathname + location.search) + '">' + esc(T('reloadThisPage', 'Reload This Page')) + '</a>';
         } else if (s.phase === 'rolled_back') {
             rstTxt.textContent = fmt(T('reverted', 'Reverted: {error}'), { error: s.error || T('revertedDefault', 'the restore was rolled back; your previous site is back.') });
-            rstMeta.innerHTML = '<a href="' + esc(location.pathname + location.search) + '">Reload this page</a>';
+            rstMeta.innerHTML = '<a href="' + esc(location.pathname + location.search) + '">' + esc(T('reloadThisPage', 'Reload This Page')) + '</a>';
         } else if (s.phase === 'error') {
             rstTxt.textContent = fmt(T('stoppedSafely', 'Stopped safely: {error}'), { error: s.error || T('unknownError', 'unknown error') });
             rstMeta.textContent = T('siteUnchanged', 'Your site is unchanged.');

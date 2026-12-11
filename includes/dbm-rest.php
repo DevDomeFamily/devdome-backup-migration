@@ -439,6 +439,10 @@ function devdback_rest_import_discard($request)
 /** Download permission: cap + wp_rest nonce from header OR ?_wpnonce= (so a plain browser link works). */
 function devdback_rest_perm_download($request)
 {
+    // (full read, 11 Dec 2026: the one route that skipped this check; id[]=... reached the handler's string cast)
+    if (!devdback_rest_values_plain($request)) {
+        return new WP_Error('devdback_bad_value', __('A value of this request has the wrong form.', 'devdome-backup-migration'), array('status' => 400));
+    }
     if (!devdback_user_can()) {
         return new WP_Error('forbidden', __('You are not allowed to do this.', 'devdome-backup-migration'), array('status' => 403));
     }

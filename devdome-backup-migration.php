@@ -3,7 +3,7 @@
 Plugin Name: DevDome Backup & Migration
 Plugin URI: https://devdome.com/wp-plugins/
 Description: Update Guard: a free automatic restore point, verification and rollback for every WordPress update: plus verified full-site backup, restore and migration. Completely free, no account required.
-Version: 1.0.2
+Version: 1.1.0
 Author: DevDome
 Author URI: https://devdome.com
 Text Domain: devdome-backup-migration
@@ -24,7 +24,7 @@ if (file_exists(__DIR__ . '/wporg-build.php')) {
     require __DIR__ . '/wporg-build.php';
 }
 
-define('DEVDBACK_VERSION', '1.0.2');
+define('DEVDBACK_VERSION', '1.1.0');
 define('DEVDBACK_DIR', plugin_dir_path(__FILE__));
 define('DEVDBACK_URL', plugin_dir_url(__FILE__));
 define('DEVDBACK_PAGE', 'devdome-backup-migration');
@@ -82,7 +82,6 @@ add_filter('devdcorev1_error_report_log', function ($lines, $plugin) {
     $sum   = is_array($sum) ? $sum : array();
     $state = function_exists('devdback_engine_state') ? devdback_engine_state() : array();
     $out   = array(
-        'schema=' . (int) get_option('devdback_db_version', 0),
         'guard_on=' . (int) devdback_get_setting('auto_guard', 0) . ' onboarded=' . (int) devdback_get_setting('guard_onboarded', 0) . ' retention=' . (int) devdback_get_setting('retention', 5) . ' schedule=' . (string) devdback_get_setting('schedule_freq', 'off'),
         'storage_canary=' . (function_exists('devdback_storage_canary_status') ? (string) devdback_storage_canary_status() : '?') . ' mu=' . (function_exists('devdback_mu_state') ? (string) devdback_mu_state() : '?') . ' safe_until=' . (isset($state['safe_until']) ? (int) $state['safe_until'] : 0),
         'summary=' . wp_json_encode(array_intersect_key($sum, array_flip(array('points', 'last_ts', 'low_disk', 'guard_on', 'last_guard_result')))),

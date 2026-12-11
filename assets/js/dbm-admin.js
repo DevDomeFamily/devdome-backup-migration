@@ -41,7 +41,7 @@
     /* --------------------------------------------------- flash banners (DESIGN.md 22.3) */
     // Every result banner is a flash: gone on the next action or tab switch, and its URL flag is
     // stripped so a reload never repeats it (Mail Log ml-admin.js 1:1, prefix dbm).
-    var FLAGS = ['dbm_saved', 'dbm_done', 'dbm_token', 'dbm_logcleared', 'dbm_logclear', 'dbm_unconfirmed', 'dbm_mu', 'dbm_tel', 'dbm_uninst', 'dbm_error', 'dbm_why', 'dbm_busy'];
+    var FLAGS = ['dbm_saved', 'dbm_done', 'dbm_token', 'dbm_logcleared', 'dbm_logclear', 'dbm_unconfirmed', 'dbm_mu', 'dbm_tel', 'dbm_uninst', 'dbm_error', 'dbm_why', 'dbm_busy', 'dbm_stale', 'dbm_prefix'];
     function clearFlash() {
         Array.prototype.slice.call(document.querySelectorAll('[data-dbm-flash]')).forEach(function (b) { if (b.parentNode) { b.parentNode.removeChild(b); } });
         Array.prototype.slice.call(document.querySelectorAll('.dd-footer .dd-saved')).forEach(function (b) { b.hidden = true; }); // "Saved." is a flash too (16.1)
@@ -616,7 +616,7 @@
         undoBtn.addEventListener('click', function () {
             // The button carries what it would undo (name, versions, age) or why it cannot (audit 4 Nov 2026).
             if (undoBtn.getAttribute('data-undo-ok') === '0') {
-                notice(undoBtn.getAttribute('data-undo-text') || 'Nothing to undo.');
+                notice(undoBtn.getAttribute('data-undo-text') || i18n.nothingToUndo || 'Nothing to undo.');
                 return;
             }
             askConfirm(undoBtn.getAttribute('data-undo-text') || i18n.undoConfirm || 'Undo the last change? This restores the pre-change restore point.', function () {
@@ -624,11 +624,11 @@
                 api('undo-last', 'POST', { rp_id: undoBtn.getAttribute('data-undo-rp') || '' }).then(function (res) {
                     if (res.data && res.data.ok) {
                         var uv = res.data.verified || {};
-                        var umsg = uv.inconclusive ? 'The last change was undone, but the site could not be checked from here. Open it and check it.' : 'The last change was undone.';
+                        var umsg = uv.inconclusive ? (i18n.undoneUnchecked || 'The last change was undone, but the site could not be checked from here. Open it and check it.') : (i18n.undone || 'The last change was undone.');
                         if (res.data.warning) { umsg += ' ' + res.data.warning; }
                         finishProgress(true, umsg, [{ label: i18n.done || 'Done', primary: true, onClick: function () { location.reload(); } }]);
                     } else {
-                        finishProgress(false, (res.data && res.data.error) || 'Nothing to undo.', [{ label: i18n.close || 'Close', onClick: closeProgress }]);
+                        finishProgress(false, (res.data && res.data.error) || i18n.nothingToUndo || 'Nothing to undo.', [{ label: i18n.close || 'Close', onClick: closeProgress }]);
                     }
                 }).catch(function () {
                     // Without this the progress dialog spun forever on a lost reply (audit 4 Nov 2026).

@@ -344,11 +344,12 @@ function devdback_export_sidecar_add($job, $entry)
     if (!$fh) {
         return false;
     }
+    $line = wp_json_encode($entry) . "\n";
     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-    $w = @fwrite($fh, wp_json_encode($entry) . "\n");
+    $w = @fwrite($fh, $line);
     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
     fclose($fh);
-    return $w !== false;
+    return $w === strlen($line); // a short write is a failed one, as for the file list (full read, 11 Dec 2026)
 }
 
 /** Read every sidecar entry record back (finalize). */

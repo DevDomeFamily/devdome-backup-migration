@@ -210,6 +210,11 @@ add_action('admin_enqueue_scripts', function ($hook) {
             'couldNotDelete'      => __('Could not delete.', 'devdome-backup-migration'),
             'undoConfirm'         => __('Undo the last change? This restores the pre-change restore point.', 'devdome-backup-migration'),
             'undoing'             => __('Undoing last change…', 'devdome-backup-migration'),
+            'undone'              => __('The last change was undone.', 'devdome-backup-migration'),
+            'undoneUnchecked'     => __('The last change was undone, but the site could not be checked from here. Open it and check it.', 'devdome-backup-migration'),
+            'nothingToUndo'       => __('Nothing to undo.', 'devdome-backup-migration'),
+            /* translators: {n} is a number of files. */
+            'filesStaged'         => __('{n} files staged', 'devdome-backup-migration'),
             'runningPreflight'    => __('Running preflight…', 'devdome-backup-migration'),
             'preflightButton'     => __('Run Preflight And Enable Update Guard', 'devdome-backup-migration'),
             'guardNowOn'          => __('Update Guard is now ON. Reloading…', 'devdome-backup-migration'),
@@ -364,8 +369,12 @@ function devdback_handle_settings_save()
     check_admin_referer('devdback_settings', '_dbmset');
     devdback_db_guard_begin();
 
-    $retention = isset($_POST['dbm_retention']) ? (int) $_POST['dbm_retention'] : 5;
-    devdback_update_setting('retention', max(1, min(50, $retention)));
+    // Only a number that was typed is saved. An emptied field used to become 1, and the next prune deleted every
+    // older backup without the owner having chosen that limit: an empty or non-numeric field keeps the stored one.
+    $retention = isset($_POST['dbm_retention']) ? trim(sanitize_text_field(wp_unslash($_POST['dbm_retention']))) : '';
+    if (preg_match('/^\d+$/', $retention)) {
+        devdback_update_setting('retention', max(1, min(50, (int) $retention)));
+    }
 
     $freq = isset($_POST['dbm_schedule_freq']) ? sanitize_key(wp_unslash($_POST['dbm_schedule_freq'])) : 'off';
     devdback_update_setting('schedule_freq', in_array($freq, array('off', 'daily', 'weekly', 'monthly'), true) ? $freq : 'off');
@@ -388,7 +397,7 @@ function devdback_handle_settings_save()
     // table, and a schedule that is switched on must have its next run queued. Anything else is a failed save.
     unset($GLOBALS['devdback_cache']);
     $devdback_want_freq = in_array($freq, array('off', 'daily', 'weekly', 'monthly'), true) ? $freq : 'off';
-    if ((int) devdback_get_setting('retention', -1) !== max(1, min(50, $retention))
+    if ((preg_match('/^\d+$/', $retention) && (int) devdback_get_setting('retention', -1) !== max(1, min(50, (int) $retention))) // a field left empty wrote nothing: nothing to compare
         || (string) devdback_get_setting('schedule_freq', '') !== $devdback_want_freq
         || ('off' !== $devdback_want_freq && function_exists('devdback_schedule_sync') && !wp_next_scheduled('devdback_scheduled_backup'))) {
         devdback_log('settings_fail', 'The settings were not saved as sent (retention, schedule or its next run do not read back).', 'error');

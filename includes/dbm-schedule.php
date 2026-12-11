@@ -174,6 +174,7 @@ function devdback_pump()
             // Once the pump has taken a restore over it keeps going (the gate is for a LIVE tab, not for its own ticks).
             if ($idle > 30 || get_transient('devdback_pump_restore')) {
                 set_transient('devdback_pump_restore', 1, 90);
+                devdback_pump_schedule(); // BEFORE the work, as for the drill below: a host timeout inside one long step used up the only event and nothing drove the restore on
                 while (time() < $deadline) {
                     $s = devdback_restore_tick();
                     if (!is_array($s) || empty($s['phase']) || !empty($s['busy']) || !empty($s['waiting']) || in_array($s['phase'], array('done', 'error', 'rolled_back', 'cancelled', 'needs_review', 'idle'), true)) {

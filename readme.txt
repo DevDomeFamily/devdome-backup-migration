@@ -2,9 +2,9 @@
 Contributors: devdome
 Tags: backup scheduler, auto rollback, update guard, site snapshot, disaster recovery
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,14 @@ Yes. Legacy archives are strictly re-parsed and converted to the new verified fo
 
 == Changelog ==
 
+= 1.1.0 =
+* Shared DevDome library 1.7.18.
+* An emptied Backups To Keep field keeps the stored number. Before, it became 1 and the next cleanup removed the older backups.
+* A restore queues its next step right after the database swap and before every long step, so a host timeout no longer leaves it unfinished.
+* The WP-CLI restore command can skip the safety snapshot with --no-snapshot-first.
+* Two result messages no longer come back after a reload.
+* A few more texts can be translated.
+
 = 1.0.2 =
 * WordPress.org review, fourth round: the queries the plugin sends through `$wpdb` that took a table or column name from a variable now bind it as an identifier (%i), and a list as one placeholder per item, which needs WordPress 6.2 or newer (the plugin now requires it); the one statement that cannot be prepared, a statement of a backup's own database dump that a restore runs, is checked before it runs and says so in the code. The WordPress folders (root, content, plugins) are asked from WordPress' own filesystem class (the restore-time recovery file takes the plugins folder beside its own when that class cannot be loaded). The source of the admin stylesheet, `src/tw.css`, ships with the plugin, and the stylesheet of the shared DevDome screen is no longer minified.
 
@@ -250,6 +258,9 @@ Yes. Legacy archives are strictly re-parsed and converted to the new verified fo
 Older releases: see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+An emptied Backups To Keep field no longer becomes 1, a restore survives a host timeout after the database swap, and the shared DevDome library 1.7.18.
 
 = 1.0.2 =
 Requires WordPress 6.2 or newer. Backups and restore points are unaffected.

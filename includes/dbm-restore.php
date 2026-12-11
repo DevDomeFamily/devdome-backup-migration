@@ -571,7 +571,7 @@ function devdback_restore_point($id, $opts = array())
     }
 
     devdback_set_progress(array('phase' => 'done', 'id' => $id, 'detail' => 'Restore complete.', 'verify' => $verify, 'started' => time()));
-    devdback_log('restore', 'Restored point ' . $id . ($manifest['incomplete'] ? ' (was incomplete)' : ''), 'info');
+    devdback_log('restore', 'Restored point ' . $id . (!empty($manifest['incomplete']) ? ' (was incomplete)' : ''), 'info');
     devdback_write_hub_summary();
 
     return $finish(array(

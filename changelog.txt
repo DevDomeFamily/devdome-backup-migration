@@ -1,6 +1,11 @@
 DevDome Backup & Migration: full changelog
 (readme.txt carries only the current release; older releases live here.)
 
+= 1.1.0 =
+* Shared DevDome library 1.7.18.
+* An emptied Backups To Keep field keeps the stored number. Before, it became 1 and the next cleanup removed the older backups.
+* A restore queues its next step right after the database swap and before every long step, so a host timeout no longer leaves it unfinished.
+
 = 1.0.2 =
 * WordPress.org review, fourth round: the queries the plugin sends through `$wpdb` that took a table or column name from a variable now bind it as an identifier (%i), and a list as one placeholder per item, which needs WordPress 6.2 or newer (the plugin now requires it); the one statement that cannot be prepared, a statement of a backup's own database dump that a restore runs, is checked before it runs and says so in the code. The WordPress folders (root, content, plugins) are asked from WordPress' own filesystem class (the restore-time recovery file takes the plugins folder beside its own when that class cannot be loaded). The source of the admin stylesheet, `src/tw.css`, ships with the plugin, and the stylesheet of the shared DevDome screen is no longer minified.
 

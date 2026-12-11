@@ -323,8 +323,8 @@ if (defined('WP_CLI') && WP_CLI) {
          * : The restore point id.
          * [--users]
          * : Also restore user accounts (advanced; off by default to prevent lockout).
-         * [--no-snapshot-first]
-         * : Skip snapshotting the current state before restoring.
+         * [--snapshot-first]
+         * : Snapshot the current state before restoring (the default). Pass --no-snapshot-first to skip it.
          * [--yes]
          * : Skip the confirmation prompt.
          * [--format=<format>]
@@ -339,7 +339,9 @@ if (defined('WP_CLI') && WP_CLI) {
             WP_CLI::confirm('This overwrites the live files and database tables covered by restore point ' . $id . '. Continue?', $assoc);
             $res = devdback_restore_point($id, array(
                 'also_restore_users' => isset($assoc['users']),
-                'snapshot_first'     => !isset($assoc['no-snapshot-first']),
+                // WP-CLI hands --no-snapshot-first over as 'snapshot-first' => false. The flag was declared under the
+                // name "no-snapshot-first", which WP-CLI refused as an unknown parameter (full read, 11 Dec 2026).
+                'snapshot_first'     => !(isset($assoc['snapshot-first']) && false === $assoc['snapshot-first']),
             ));
             if (!empty($res['ok'])) {
                 $this->emit($assoc, $res, 'Restored ' . $id . '.');
