@@ -79,7 +79,7 @@ The **DevDome Tools** dashboard in wp-admin lists the other DevDome plugins.
 
 ## Development
 
-This repository mirrors version 1.0.2 of the WordPress.org release, published on 27 November 2026. For help with the plugin, visit the [WordPress.org support forum](https://wordpress.org/support/plugin/devdome-backup-migration/).
+This repository mirrors version 1.1.1 of the WordPress.org release, published on 22 December 2026. For help with the plugin, visit the [WordPress.org support forum](https://wordpress.org/support/plugin/devdome-backup-migration/).
 
 ## Licence
 
