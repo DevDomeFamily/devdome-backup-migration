@@ -57,11 +57,14 @@ add_action('admin_init', 'devdback_schedule_sync_admin');
 /** First run: the next occurrence of the quiet hour (site time). */
 function devdback_schedule_first_run($s)
 {
-    $now = (int) current_time('timestamp');
-    $today = strtotime(gmdate('Y-m-d ', $now) . sprintf('%02d:00:00', $s['hour']));
-    $first = ($today > $now) ? $today : $today + DAY_IN_SECONDS;
-    // Convert site time back to UTC for the cron.
-    return $first - (int) round((float) get_option('gmt_offset') * HOUR_IN_SECONDS); // half-hour zones keep their 30 minutes (audit 4 Nov 2026)
+    // Use the site's offset at the scheduled hour, which can change overnight.
+    $now = current_datetime();
+    $hour = (int) $s['hour'];
+    $first = $now->setTime($hour, 0);
+    if ($first <= $now) {
+        $first = $now->modify('tomorrow')->setTime($hour, 0);
+    }
+    return $first->getTimestamp();
 }
 
 /**
