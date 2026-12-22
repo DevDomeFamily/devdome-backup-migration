@@ -162,7 +162,9 @@ function devdback_mu_state()
         return 'foreign';
     }
     $src = devdback_mu_source_path();
-    if (is_file($src) && md5_file($dest) !== md5_file($src)) {
+    // (read and compared, not md5_file(): a host may have switched that off, and PHP 8 then stops the request)
+    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- two small local files of this plugin.
+    if (is_file($src) && @file_get_contents($dest) !== @file_get_contents($src)) {
         return 'outdated';
     }
     return 'installed';
@@ -210,6 +212,22 @@ function devdback_restore_mute_source_path()
     return DEVDBACK_DIR . 'includes/mu/devdback-restoring.php';
 }
 
+/** The version in the header of a mute file, '' when it cannot be read. */
+function devdback_restore_mute_version($path)
+{
+    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- the first bytes of a small local file.
+    $head = is_file($path) ? (string) @file_get_contents($path, false, null, 0, 512) : '';
+    return preg_match('/^Version:\s*([0-9.]+)/m', $head, $v) ? $v[1] : '';
+}
+
+/** Is the mute file at $dest newer than the one at $src? Then it stays: an older plugin never puts its file over it. */
+function devdback_restore_mute_newer($dest, $src)
+{
+    $have = devdback_restore_mute_version($dest);
+    $new = devdback_restore_mute_version($src);
+    return '' !== $have && '' !== $new && version_compare($have, $new, '>');
+}
+
 /** Is the file at the mute path ours (missing, or carries our own header)? Never a foreign file. */
 function devdback_restore_mute_is_ours($path)
 {
@@ -224,7 +242,7 @@ function devdback_restore_mute_is_ours($path)
     }
     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a local mu-plugin header.
     $head = (string) @file_get_contents($path, false, null, 0, 512);
-    return strpos($head, 'DevDome Backup & Migration') !== false && strpos($head, 'Restore In Progress') !== false;
+    return 1 === preg_match('/^Plugin Name: DevDome Backup & Migration - Restore In Progress\s*$/m', $head); // (the name line itself, not a text that mentions it)
 }
 
 /**
@@ -247,6 +265,10 @@ function devdback_restore_install_mute()
         devdback_log('mute_blocked', 'A different file occupies the restore-mute path; it was not overwritten.', 'warn');
         return false;
     }
+    if (devdback_restore_mute_newer($dest, $src)) {
+        @touch($dest); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- its time is the liveness signal, as after a copy.
+        return true;
+    }
     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- copying our own bundled static file verbatim.
     return devdback_mu_copy_atomic($src, $dest);
 }
@@ -263,6 +285,15 @@ function devdback_mu_copy_atomic($src, $dest)
         wp_delete_file($tmp);
         return false;
     }
+    // A file that is cut off (an update that stopped half-way, or that writes the bundled file right now) is never put
+    // where WordPress loads it on every request: the COPY is looked at, the very bytes that take the place. The gate
+    // file, whose bytes are its name, ends in its own last statement.
+    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small local file of this plugin.
+    $tail = rtrim(substr((string) @file_get_contents($tmp), -200));
+    if (false === strpos($tail, 'DevDome Backup & Migration: end of file') && 'unset($devdback_gate_got);' !== substr($tail, -26)) {
+        wp_delete_file($tmp);
+        return false;
+    }
     // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- same-directory atomic replace.
     if (!@rename($tmp, $dest)) {
         wp_delete_file($tmp);
@@ -276,6 +307,11 @@ function devdback_restore_mute_touch()
 {
     $m = devdback_restore_mute_file();
     if (is_file($m) && devdback_restore_mute_is_ours($m)) {
+        // A restore that began before the plugin was updated still has the older file: it gets this version's (22 Dec
+        // 2026). By the version in the file's header, so a newer file is never replaced by an older one.
+        if (devdback_restore_mute_newer(devdback_restore_mute_source_path(), $m)) {
+            devdback_restore_install_mute();
+        }
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- liveness signal for the restore-time mute; a stale mute expires on its own.
         @touch($m);
     }
@@ -606,7 +642,7 @@ function devdback_restore_gate_uninstall()
         devdback_db_reset_error();
         return;
     }
-    foreach ((array) devdback_glob(WPMU_PLUGIN_DIR . '/devdback-gate-*.php') as $f) {
+    foreach ((array) devdback_glob(devdback_glob_literal(WPMU_PLUGIN_DIR) . '/devdback-gate-*.php') as $f) {
         if (!is_string($f) || is_link($f) || !is_file($f)) {
             continue;
         }
@@ -680,7 +716,7 @@ function devdback_restore_mute_plant($dir)
         return false;
     }
     $dest = $dir . '/' . basename(devdback_restore_mute_file());
-    if (!devdback_restore_mute_is_ours($dest) || !devdback_mu_copy_atomic($src, $dest)) {
+    if (!devdback_restore_mute_is_ours($dest) || (!devdback_restore_mute_newer($dest, $src) && !devdback_mu_copy_atomic($src, $dest))) {
         return false;
     }
     // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- the mute's own liveness signal, set ahead so that it does not expire while a roll back waits.

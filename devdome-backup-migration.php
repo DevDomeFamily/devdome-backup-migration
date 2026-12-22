@@ -3,7 +3,7 @@
 Plugin Name: DevDome Backup & Migration
 Plugin URI: https://devdome.com/wp-plugins/
 Description: Update Guard: a free automatic restore point, verification and rollback for every WordPress update: plus verified full-site backup, restore and migration. Completely free, no account required.
-Version: 1.1.0
+Version: 1.1.1
 Author: DevDome
 Author URI: https://devdome.com
 Text Domain: devdome-backup-migration
@@ -24,7 +24,7 @@ if (file_exists(__DIR__ . '/wporg-build.php')) {
     require __DIR__ . '/wporg-build.php';
 }
 
-define('DEVDBACK_VERSION', '1.1.0');
+define('DEVDBACK_VERSION', '1.1.1');
 define('DEVDBACK_DIR', plugin_dir_path(__FILE__));
 define('DEVDBACK_URL', plugin_dir_url(__FILE__));
 define('DEVDBACK_PAGE', 'devdome-backup-migration');

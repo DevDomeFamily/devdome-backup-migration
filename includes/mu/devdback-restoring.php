@@ -2,7 +2,7 @@
 /*
 Plugin Name: DevDome Backup & Migration - Restore In Progress
 Description: Present only while a DevDome full-site restore is running. Keeps only the backup plugin loaded so a third-party plugin carried inside the backup cannot fatal a restore step. Removed automatically when the restore finishes; delete this file to disable it manually.
-Version: 2.6
+Version: 2.7
 */
 
 /*
@@ -44,7 +44,7 @@ if (class_exists('WP_Filesystem_Direct')) {
     $devdback_plugins_dir = rtrim(str_replace('\\', '/', dirname(__DIR__)), '/') . '/plugins';
 }
 if ('' !== $devdback_plugins_dir && !file_exists($devdback_plugins_dir) && !is_link($devdback_plugins_dir)) {
-    $devdback_parked = function_exists('glob') ? glob($devdback_plugins_dir . '.devdback-old-*', GLOB_ONLYDIR) : false; // (glob() switched off by the host: nothing is repaired here)
+    $devdback_parked = function_exists('glob') ? glob(strtr($devdback_plugins_dir, array('[' => '[[]', '*' => '[*]', '?' => '[?]')) . '.devdback-old-*', GLOB_ONLYDIR) : false; // (glob() switched off by the host: nothing is repaired here; [ ] * ? in the path are matched as themselves, 21 Dec 2026)
     // (only a copy parked in the last two days: its name carries the time of the swap. An older one is not the middle
     // of a swap any more, and is left for a person.)
     // (and only a copy that was moved aside at least 20 seconds ago: the swap itself needs a few thousandths of a
@@ -104,3 +104,5 @@ add_filter('rest_pre_dispatch', function ($result, $server, $request) {
     }
     return new WP_Error('devdback_restoring', 'This site is being restored and will be back in a few minutes.', array('status' => 503));
 }, 0, 3);
+
+// DevDome Backup & Migration: end of file (a copy without this line is cut off and is never installed).

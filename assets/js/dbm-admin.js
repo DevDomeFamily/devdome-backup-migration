@@ -41,7 +41,7 @@
     /* --------------------------------------------------- flash banners (DESIGN.md 22.3) */
     // Every result banner is a flash: gone on the next action or tab switch, and its URL flag is
     // stripped so a reload never repeats it (Mail Log ml-admin.js 1:1, prefix dbm).
-    var FLAGS = ['dbm_saved', 'dbm_done', 'dbm_token', 'dbm_logcleared', 'dbm_logclear', 'dbm_unconfirmed', 'dbm_mu', 'dbm_tel', 'dbm_uninst', 'dbm_error', 'dbm_why', 'dbm_busy', 'dbm_stale', 'dbm_prefix'];
+    var FLAGS = ['dbm_saved', 'dbm_done', 'dbm_token', 'dbm_logcleared', 'dbm_logclear', 'dbm_unconfirmed', 'dbm_mu', 'dbm_tel', 'dbm_keep', 'dbm_uninst', 'dbm_error', 'dbm_why', 'dbm_busy', 'dbm_stale', 'dbm_prefix'];
     function clearFlash() {
         Array.prototype.slice.call(document.querySelectorAll('[data-dbm-flash]')).forEach(function (b) { if (b.parentNode) { b.parentNode.removeChild(b); } });
         Array.prototype.slice.call(document.querySelectorAll('.dd-footer .dd-saved')).forEach(function (b) { b.hidden = true; }); // "Saved." is a flash too (16.1)

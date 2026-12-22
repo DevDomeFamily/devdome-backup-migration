@@ -640,7 +640,7 @@ function devdcorev1_hub_render_default()
             if ('disconnected' === $ddacct) : ?>
                 <div style="margin:0 0 14px;padding:11px 16px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#374151;font-weight:600;">Disconnected. This site is no longer linked to a DevDome account.</div>
             <?php elseif ('disconnect-failed' === $ddacct) : ?>
-                <div style="margin:0 0 14px;padding:11px 16px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;color:#991b1b;font-weight:600;">Not disconnected: the connection could not be cleared on this site (database error, or it verified as still connected). Nothing changed; try again, and check the database with your host if it keeps happening.</div>
+                <div style="margin:0 0 14px;padding:11px 16px;border:1px solid #fecaca;border-radius:10px;background:#fef2f2;color:#991b1b;font-weight:600;">Not disconnected: the connection could not be cleared on this site (database error, or it still verified as connected). Part of the disconnect may already have happened; try again, and check the database with your host if it keeps happening.</div>
             <?php elseif ('care-on' === $ddacct) : ?>
                 <div style="margin:0 0 14px;padding:11px 16px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#374151;font-weight:600;">Done. This site now shares its update, login and backup counts with your DevDome account. Disconnect ends it.</div>
             <?php elseif ('care-failed' === $ddacct) : ?>
@@ -661,7 +661,7 @@ function devdcorev1_hub_render_default()
             $dd_retry_url = '' !== $dd_retry ? add_query_arg(array('page' => DEVDCOREV1_TOOLS_MENU_SLUG, 'dd_connect' => 1, 'rt' => $dd_retry), admin_url('admin.php')) : '';
             $dd_msgs = array(
                 'start'   => 'Could not start the connection. The detail below says why (a blocked outbound request, or a callback address DevDome does not accept). Fix that, then press Connect again.',
-                'expired' => 'This connect link has expired or was already used. Press Connect again to start a fresh one (it stays valid for 60 minutes).',
+                'expired' => 'This connect link has expired or was already used. Press Connect again to start a fresh one, and approve it at devdome.com within 60 minutes.',
                 'verify'  => 'DevDome did not confirm the connection for this site. Press Try again or Connect again; if it keeps failing, send the detail below to support@devdome.com.',
             );
             if ('' !== $dd_err && isset($dd_msgs[$dd_err])) : ?>

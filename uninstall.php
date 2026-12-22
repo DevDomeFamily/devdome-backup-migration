@@ -44,7 +44,7 @@ if (is_file($devdback_old_flag) && !is_link($devdback_old_flag) && 1 === preg_ma
 $devdback_gate_lock = 'devdback_gate_' . md5(DB_NAME . '|' . (isset($wpdb->base_prefix) ? (string) $wpdb->base_prefix : ''));
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the gate's named lock; nothing to cache.
 if ('1' === (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $devdback_gate_lock))) {
-    foreach (function_exists('glob') ? (array) glob($devdback_mu_dir . '/devdback-gate-*.php') : array() as $devdback_gate_file) { // (glob() may be switched off by the host)
+    foreach (function_exists('glob') ? (array) glob(devdback_glob_literal($devdback_mu_dir) . '/devdback-gate-*.php') : array() as $devdback_gate_file) { // (glob() may be switched off by the host)
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small local file, read to recognise it.
         if (is_string($devdback_gate_file) && is_file($devdback_gate_file) && !is_link($devdback_gate_file) && false !== strpos((string) @file_get_contents($devdback_gate_file, false, null, 0, 300), 'DevDome Backup & Migration: Restore Gate')) {
             wp_delete_file($devdback_gate_file);
@@ -77,7 +77,7 @@ foreach ($devdback_flag_dirs as $devdback_flag_dir) {
         continue;
     }
     $devdback_flags = array($devdback_flag_dir . '/.safe-flag');
-    foreach (function_exists('glob') ? (array) glob($devdback_flag_dir . '/site-*/.safe-flag') : array() as $devdback_site_flag) {
+    foreach (function_exists('glob') ? (array) glob(devdback_glob_literal($devdback_flag_dir) . '/site-*/.safe-flag') : array() as $devdback_site_flag) {
         $devdback_flags[] = (string) $devdback_site_flag; // a network: one flag per site
     }
     foreach ($devdback_flags as $devdback_flag) {
@@ -127,7 +127,11 @@ function devdback_uninstall_storage_root($dir)
         return true;
     }
     $left = false;
-    foreach ((array) @scandir($dir) as $item) {
+    $items = devdback_scandir($dir);
+    if (!is_array($items)) {
+        return false; // it could not be read: what is in it is left, and the place stays on record
+    }
+    foreach ($items as $item) {
         if (in_array($item, array('.', '..', '.htaccess', 'index.php', 'web.config', '.install'), true)) {
             continue;
         }
@@ -157,7 +161,7 @@ function devdback_uninstall_remove_empty_root($dir)
         'index.php'  => "<?php\n// Silence is golden.\n",
         'web.config' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<configuration><system.webServer><authorization><deny users=\"*\" /></authorization></system.webServer></configuration>\n",
     );
-    if ('' === $dir || !is_dir($dir) || is_link($dir) || array_diff((array) @scandir($dir), array('.', '..', '.htaccess', 'index.php', 'web.config', '.install'))) {
+    if ('' === $dir || !is_dir($dir) || is_link($dir) || array_diff((array) devdback_scandir($dir), array('.', '..', '.htaccess', 'index.php', 'web.config', '.install'))) {
         return false;
     }
     foreach ($deny as $f => $bytes) {
@@ -462,7 +466,7 @@ function devdback_uninstall_constant_storage()
         return;
     }
     $ours = '/^(rp-[0-9a-f]{20}(\.staging)?|triggers-[0-9]{9,11}-[a-z0-9]{6}\.txt|backup-[A-Za-z0-9]+\.ddbak(\.partial)?|canary-.+|displaced-[A-Za-z0-9_-]+|restore\.journal|\.adopt-pending-[A-Za-z0-9]+\.json|\.reports-hold|\.(export|import|convert|pre-restore|restore|recovery|drill|canary|dbm-rename|preflight-probe|write-test|token|safe-flag)[A-Za-z0-9_.-]*)$/'; // ".restore-cancel" is covered by "restore"
-    foreach ((array) @scandir($dir) as $item) {
+    foreach ((array) devdback_scandir($dir) as $item) {
         if ($item !== '.' && $item !== '..' && preg_match($ours, (string) $item)) {
             devdback_uninstall_rrmdir_or_file($dir . '/' . $item);
         }
@@ -492,7 +496,7 @@ function devdback_uninstall_rrmdir($dir)
     if (!is_dir($dir)) {
         return;
     }
-    foreach ((array) @scandir($dir) as $item) {
+    foreach (devdback_scandir($dir) ?: array() as $item) {
         if ($item === '.' || $item === '..') {
             continue;
         }
@@ -553,7 +557,7 @@ if (is_multisite()) {
         wp_delete_file($devdback_ms_root . '/.reports-hold');
     }
     // (the mark that names the installation, .install, is the plugin's own line of text: it does not keep the root)
-    $devdback_left = $devdback_ms_root !== '' ? array_diff((array) @scandir($devdback_ms_root), array('.', '..', '.htaccess', 'index.php', 'web.config', '.install')) : array();
+    $devdback_left = $devdback_ms_root !== '' ? array_diff((array) devdback_scandir($devdback_ms_root), array('.', '..', '.htaccess', 'index.php', 'web.config', '.install')) : array();
     if ($devdback_ms_root !== '' && !$devdback_left) {
         // Only the plugin's own deny files (the same bytes) and its mark: a file of one of those names with other
         // content is not this plugin's, and then the folder stays as it is (final audit, 24 Nov 2026).

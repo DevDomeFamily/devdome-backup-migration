@@ -1567,12 +1567,12 @@ function devdback_ms_orphan_backups($limit = 50)
     if (devdback_db_failed() || !$ids) {
         return $out;
     }
-    foreach ((array) devdback_glob($root . '/site-*', GLOB_ONLYDIR) as $dir) {
+    foreach ((array) devdback_glob(devdback_glob_literal($root) . '/site-*', GLOB_ONLYDIR) as $dir) {
         $dir = str_replace('\\', '/', (string) $dir);
         if (!preg_match('#/site-(\d{1,10})$#', $dir, $m) || isset($ids[(int) $m[1]]) || is_link($dir)) {
             continue;
         }
-        foreach ((array) devdback_glob($dir . '/backup-*.ddbak') as $file) {
+        foreach ((array) devdback_glob(devdback_glob_literal($dir) . '/backup-*.ddbak') as $file) {
             $name = basename((string) $file);
             if (!preg_match('/^backup-[A-Za-z0-9]{8,40}\.ddbak$/', $name) || is_link($file) || !is_file($file)) {
                 continue;
@@ -1763,7 +1763,7 @@ function devdback_ms_adopt_backup($orphan_id, $file, $target_id)
 function devdback_ms_adopt_recover()
 {
     $root = devdback_ms() ? rtrim(str_replace('\\', '/', (string) devdback_storage_root()), '/') : '';
-    $notes = ($root !== '' && is_dir($root)) ? (array) devdback_glob($root . '/site-*/.adopt-pending-*.json') : array();
+    $notes = ($root !== '' && is_dir($root)) ? (array) devdback_glob(devdback_glob_literal($root) . '/site-*/.adopt-pending-*.json') : array();
     $done = 0;
     foreach ($notes as $note) {
         $note = str_replace('\\', '/', (string) $note);

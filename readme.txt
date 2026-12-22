@@ -4,7 +4,7 @@ Tags: backup scheduler, auto rollback, update guard, site snapshot, disaster rec
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -190,6 +190,13 @@ Yes. Legacy archives are strictly re-parsed and converted to the new verified fo
 
 == Changelog ==
 
+= 1.1.1 =
+* On a site whose own folder path contains a square bracket, `*` or `?` (for example `/home/site[1]/`), every search for unfinished restores, leftover folders and stored files looks in that folder only, during a roll back and when the plugin is deleted too. Before, such a search found nothing, or looked in a similarly named folder beside it (`/home/site1/`).
+* "Keep Last" accepts 1 to 50 only and says so when a number is refused. Before, 0 was saved as 1.
+* On a network, a backup is not deleted when the plugin cannot check whether another site is restoring from it.
+* A restore that is running while the plugin is updated tries to renew its recovery file at the next step.
+* Shared DevDome library 1.7.20: the bot lists count as fresh only after a complete and usable download, a DevDome connection can be finished for two hours instead of one, and a disconnect that DevDome could not confirm says so.
+
 = 1.1.0 =
 * Shared DevDome library 1.7.18.
 * An emptied Backups To Keep field keeps the stored number. Before, it became 1 and the next cleanup removed the older backups.
@@ -258,6 +265,9 @@ Yes. Legacy archives are strictly re-parsed and converted to the new verified fo
 Older releases: see changelog.txt.
 
 == Upgrade Notice ==
+
+= 1.1.1 =
+Safer clean-up on sites whose folder path contains a square bracket, and "Keep Last" no longer turns 0 into 1.
 
 = 1.1.0 =
 An emptied Backups To Keep field no longer becomes 1, a restore survives a host timeout after the database swap, and the shared DevDome library 1.7.18.

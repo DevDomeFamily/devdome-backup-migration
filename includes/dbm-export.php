@@ -208,7 +208,7 @@ function devdback_export_excludes()
     // Told by what this plugin puts into every storage folder it makes (its mark, or its two deny files), not by the
     // name alone: a folder of the owner's that only happens to be called devdback-something was left out of every
     // backup without a word (audit of 25 Nov 2026, A24).
-    foreach ((array) devdback_glob($c . '/devdback-*', GLOB_ONLYDIR) as $other) {
+    foreach ((array) devdback_glob(devdback_glob_literal($c) . '/devdback-*', GLOB_ONLYDIR) as $other) {
         if (is_file($other . '/.install') || (is_file($other . '/index.php') && (is_file($other . '/.htaccess') || is_file($other . '/web.config')))) {
             $ex[] = (string) $other;
         }
@@ -1467,17 +1467,23 @@ function devdback_archive_reader($path)
     }
     if (function_exists('devdback_ms') && devdback_ms()) {
         $root = rtrim(str_replace('\\', '/', (string) devdback_storage_root()), '/');
-        foreach ((array) devdback_glob($root . '/site-*/.restore-job.json') as $file) {
+        $records = devdback_site_restore_records($root);
+        if (null === $records) {
+            return 'a restore on another site, which could not be ruled out because the backup storage folder could not be listed';
+        }
+        foreach ($records as $file) {
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small local file in this plugin's own storage folder.
             if (is_link($file) || !preg_match('#/site-(\d+)/\.restore-job\.json$#', str_replace('\\', '/', (string) $file), $m)) {
                 continue;
             }
-            $raw = (string) @file_get_contents($file);
-            $job = json_decode($raw, true);
+            $job = json_decode((string) @file_get_contents($file), true);
             if (!is_array($job)) {
                 // A record that cannot be read, of a restore that is in flight (its recovery journal is there): it may
-                // be reading this very file, so the file stays (the same rule as devdback_ms_restore_waiting).
-                if (is_file(dirname((string) $file) . '/restore.journal')) {
+                // be reading this very file, so the file stays (the same rule as devdback_ms_restore_waiting). Asked
+                // of the folder's list: a folder that cannot be listed now counts the same. Without a journal the
+                // restore has ended, whoever owns the record, and it holds nothing.
+                $beside = devdback_scandir(dirname((string) $file));
+                if (!is_array($beside) || in_array('restore.journal', $beside, true)) {
                     return 'a restore on site ' . (int) $m[1] . ' whose record cannot be read';
                 }
                 continue;

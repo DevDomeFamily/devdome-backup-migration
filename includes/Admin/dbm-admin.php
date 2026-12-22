@@ -372,8 +372,10 @@ function devdback_handle_settings_save()
     // Only a number that was typed is saved. An emptied field used to become 1, and the next prune deleted every
     // older backup without the owner having chosen that limit: an empty or non-numeric field keeps the stored one.
     $retention = isset($_POST['dbm_retention']) ? trim(sanitize_text_field(wp_unslash($_POST['dbm_retention']))) : '';
-    if (preg_match('/^\d+$/', $retention)) {
-        devdback_update_setting('retention', max(1, min(50, (int) $retention)));
+    // The same for a number outside 1 to 50: 0 used to become 1. The screen says that nothing was saved for this field.
+    $retention_ok = 1 === preg_match('/^\d{1,2}$/', $retention) && (int) $retention >= 1 && (int) $retention <= 50;
+    if ($retention_ok) {
+        devdback_update_setting('retention', (int) $retention);
     }
 
     $freq = isset($_POST['dbm_schedule_freq']) ? sanitize_key(wp_unslash($_POST['dbm_schedule_freq'])) : 'off';
@@ -397,7 +399,7 @@ function devdback_handle_settings_save()
     // table, and a schedule that is switched on must have its next run queued. Anything else is a failed save.
     unset($GLOBALS['devdback_cache']);
     $devdback_want_freq = in_array($freq, array('off', 'daily', 'weekly', 'monthly'), true) ? $freq : 'off';
-    if ((preg_match('/^\d+$/', $retention) && (int) devdback_get_setting('retention', -1) !== max(1, min(50, (int) $retention))) // a field left empty wrote nothing: nothing to compare
+    if (($retention_ok && (int) devdback_get_setting('retention', -1) !== (int) $retention) // a refused number wrote nothing: nothing to compare
         || (string) devdback_get_setting('schedule_freq', '') !== $devdback_want_freq
         || ('off' !== $devdback_want_freq && function_exists('devdback_schedule_sync') && !wp_next_scheduled('devdback_scheduled_backup'))) {
         devdback_log('settings_fail', 'The settings were not saved as sent (retention, schedule or its next run do not read back).', 'error');
@@ -418,6 +420,10 @@ function devdback_handle_settings_save()
         devdback_log('settings_fail', 'The "Help improve DevDome" choice could not be saved.', 'error');
         unset($flags['dbm_saved']);
         $flags['dbm_tel'] = 'failed';
+    }
+    if (!$retention_ok) {
+        unset($flags['dbm_saved']);
+        $flags['dbm_keep'] = 'failed';
     }
 
     devdback_finish($flags);

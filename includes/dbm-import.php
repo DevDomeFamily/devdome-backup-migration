@@ -164,7 +164,7 @@ function devdback_import_session_allowed()
     // Count this user's live sessions from the sidecars on disk.
     $root = devdback_storage_dir();
     $open = 0;
-    foreach ((array) @scandir($root) as $f) {
+    foreach ((array) devdback_scandir($root) as $f) {
         if (strpos((string) $f, '.import-') !== 0 || substr((string) $f, -5) !== '.json') {
             continue;
         }
@@ -713,7 +713,7 @@ function devdback_import_expire_sweep()
     $live_restore_file = (is_array($live_restore) && !empty($live_restore['archive']) && !empty($live_restore['phase'])
         && !in_array($live_restore['phase'], array('done', 'error', 'rolled_back', 'cancelled'), true))
         ? basename((string) $live_restore['archive']) : '';
-    foreach ((array) @scandir($root) as $f) {
+    foreach ((array) devdback_scandir($root) as $f) {
         if ($live_restore_file !== '' && (string) $f === $live_restore_file) {
             continue;
         }

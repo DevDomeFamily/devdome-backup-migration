@@ -1307,14 +1307,14 @@ function devdcorev1_hub_handle_connect_go()
         'wp_nonce'     => wp_create_nonce('devdcorev1_connect_complete_' . $rt),
         'inventory'    => $inventory_v, // bound to this request and this user; a parallel attempt cannot lend it (Codex 1.7.6 round 1)
         'rev'          => $rev,
-    ), 60 * MINUTE_IN_SECONDS);
+    ), 2 * HOUR_IN_SECONDS); // one hour to approve at devdome.com plus the hour the server then waits for the claim (1.7.19)
     if (!is_array(get_transient('devdcorev1_connrt_' . $rt))) { // the request must be on record before the browser leaves (1.7.18, audit CORE-P1-14)
         delete_option('devdcorev1_connect_started');
         wp_safe_redirect(add_query_arg(array('dd_error' => 'start', 'dd_why' => rawurlencode('the database did not keep the connect request')), $tools));
         exit;
     }
     if ('' !== $return) {
-        set_transient('devdcorev1_connret_' . $rt, $return, 60 * MINUTE_IN_SECONDS);
+        set_transient('devdcorev1_connret_' . $rt, $return, 2 * HOUR_IN_SECONDS);
     }
     // The hub re-asks the server for this request while it is alive (devdcorev1_hub_maybe_poll_connect).
     update_option('devdcorev1_connrt_last', array('rt' => $rt, 'user_id' => get_current_user_id(), 'at' => time()), false);
@@ -1421,7 +1421,7 @@ function devdcorev1_hub_maybe_complete_connect()
     // then finishes without asking the server a second time (its side is single-use). Where even that could not be
     // kept, a failure below sends the owner to a fresh Connect instead of a retry that can only be refused.
     if (!$kept) {
-        set_transient('devdcorev1_connok_' . $rt, $acct, 60 * MINUTE_IN_SECONDS);
+        set_transient('devdcorev1_connok_' . $rt, $acct, 2 * HOUR_IN_SECONDS); // as long as the request itself (1.7.20)
     }
     $again = get_transient('devdcorev1_connok_' . $rt) === $acct ? array('dd_error' => 'verify', 'dd_retry' => $rt) : array('dd_error' => 'expired');
     if (!isset($again['dd_retry'])) {
@@ -1716,7 +1716,9 @@ function devdcorev1_hub_handle_account()
     }
     $site  = (string) get_option('devdcorev1_site_id', '');
     $token = (string) get_option('devdcorev1_site_token', '');
-    $remote_ok = true; // nothing to unlink when the site was never registered
+    // Nothing to unlink when the site was never registered. An account on record without the site's identity is another
+    // matter: the server cannot be told, so the answer is not "no longer linked" (1.7.20).
+    $remote_ok = ($site !== '' && $token !== '') || '' === (string) get_option('devdcorev1_account_id', '');
     if ($site !== '' && $token !== '' && !devdcorev1_identity_stale()) { // a copied identity that could not be reset is never sent (Codex round 3)
         $GLOBALS['devdcorev1_own_write'] = true; // the hub's own unlink: finished right below, not by the plugin watcher
         $res = wp_remote_post('https://api.devdome.com/plugin/disconnect', array(

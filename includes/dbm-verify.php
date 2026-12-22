@@ -694,7 +694,7 @@ function devdback_code_cache_forget_walk($dir)
     if (!function_exists('opcache_invalidate')) {
         return false; // nothing here can drop a file from the cache
     }
-    $items = @scandir($dir);
+    $items = devdback_scandir($dir);
     if (!is_array($items)) {
         return false;
     }

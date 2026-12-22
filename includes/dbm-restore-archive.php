@@ -1392,7 +1392,12 @@ function devdback_restore_snapshot_code($jid)
         if (!is_dir($src)) {
             continue;
         }
-        devdback_copy_dir_children($src, $stage . '/' . $d, $excl);
+        unset($GLOBALS['devdback_copy_failed']);
+        if (!devdback_copy_dir_children($src, $stage . '/' . $d, $excl)) {
+            // (counting both sides cannot tell: a folder that cannot be read counts as nothing on either)
+            devdback_rdelete($stage);
+            return array('ok' => false, 'path' => '', 'error' => $d . ' could not be copied whole, this server does not let the plugin read or copy ' . $d . (isset($GLOBALS['devdback_copy_failed']) ? substr((string) $GLOBALS['devdback_copy_failed'], strlen($src)) : ''));
+        }
         $want = devdback_tree_stats($src, $excl);
         $have = devdback_tree_stats($stage . '/' . $d, '');
         if ($want['files'] !== $have['files'] || $want['bytes'] !== $have['bytes']) {
@@ -1417,7 +1422,7 @@ function devdback_tree_stats($dir, $excl)
     $stack = array($dir);
     while ($stack) {
         $d = array_pop($stack);
-        foreach ((array) @scandir($d) as $f) {
+        foreach (devdback_scandir($d) ?: array() as $f) {
             if ($f === '.' || $f === '..') {
                 continue;
             }
@@ -3617,7 +3622,7 @@ function devdback_restore_tick_commit($job)
     $groups = array();
     // A listing that FAILS is not an empty backup: cast to an empty list it made the restore swap the tables, move no
     // folder at all, verify against the old files and say "complete" (final audit C4, 24 Nov 2026).
-    $stage_tops = is_dir($stage_content) ? @scandir($stage_content) : array();
+    $stage_tops = is_dir($stage_content) ? devdback_scandir($stage_content) : array();
     if (!is_array($stage_tops)) {
         return devdback_restore_commit_reverse($job, array(), $pairs, 'Could not read the staged files of the backup');
     }
@@ -3639,7 +3644,7 @@ function devdback_restore_tick_commit($job)
     $extra_dirs = array();
     $extra_files = array();
     if (!empty($job['exact_root']) && is_dir($live_root)) {
-        foreach ((array) @scandir($live_root) as $e) {
+        foreach ((array) devdback_scandir($live_root) as $e) {
             if ($e === '.' || $e === '..' || in_array($e, $skip_tops, true) || in_array($e, $groups, true) || devdback_restore_leave_in_place($e)) {
                 continue;
             }
@@ -4342,7 +4347,7 @@ function devdback_restore_mu_own($name)
 /** The entries of a must-use folder that are not the plugin's own (names, sorted); false when the folder cannot be read. */
 function devdback_restore_mu_names($dir)
 {
-    $names = is_dir($dir) ? @scandir($dir) : false;
+    $names = is_dir($dir) ? devdback_scandir($dir) : false;
     if (!is_array($names)) {
         return false;
     }
@@ -4386,8 +4391,8 @@ function devdback_restore_tree_same($a, $b, &$budget)
         return is_link($a) && is_link($b) && false !== @readlink($a) && @readlink($a) === @readlink($b);
     }
     if (is_dir($a) || is_dir($b)) {
-        $la = is_dir($a) ? @scandir($a) : false;
-        $lb = is_dir($b) ? @scandir($b) : false;
+        $la = is_dir($a) ? devdback_scandir($a) : false;
+        $lb = is_dir($b) ? devdback_scandir($b) : false;
         if (!is_array($la) || !is_array($lb) || $la !== $lb) {
             return false;
         }
@@ -5393,15 +5398,15 @@ function devdback_restore_rollback_and_finish($job, $reason)
     $parked_root = (isset($job['live_root']) && $job['live_root'] !== '') ? (string) $job['live_root'] : devdback_content_dir(); // where this job's folders were swapped
     // A numbered site of a network parks ONE folder, in the folder all numbered sites share: only that one is looked
     // for, or a neighbour's restore that commits in the same second would have its parked folder taken (Codex round 8).
-    $parked_glob = (isset($job['parked_only']) && $job['parked_only'] !== '') ? basename((string) $job['parked_only']) : '*';
+    $parked_glob = (isset($job['parked_only']) && $job['parked_only'] !== '') ? devdback_glob_literal(basename((string) $job['parked_only'])) : '*';
     // What a process that died in the middle of bringing a file in left under its temporary name (final audit C1):
     // never live, never loaded, this job's own.
-    foreach ($swap_ts > 0 ? array_merge((array) devdback_glob($parked_root . '/*.devdback-new-' . $swap_ts), (array) devdback_glob($parked_root . '/*.devdback-new-' . $swap_ts . '.php')) : array() as $half) {
+    foreach ($swap_ts > 0 ? array_merge((array) devdback_glob(devdback_glob_literal($parked_root) . '/*.devdback-new-' . $swap_ts), (array) devdback_glob(devdback_glob_literal($parked_root) . '/*.devdback-new-' . $swap_ts . '.php')) : array() as $half) {
         if (is_file($half) && !is_link($half)) {
             wp_delete_file($half);
         }
     }
-    foreach ($swap_ts > 0 ? (array) devdback_glob($parked_root . '/' . $parked_glob . '.devdback-old-' . $swap_ts, GLOB_ONLYDIR) : array() as $parked) {
+    foreach ($swap_ts > 0 ? (array) devdback_glob(devdback_glob_literal($parked_root) . '/' . $parked_glob . '.devdback-old-' . $swap_ts, GLOB_ONLYDIR) : array() as $parked) {
         $live = substr((string) $parked, 0, -strlen('.devdback-old-' . $swap_ts));
         // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- rollback rename.
         if ($live !== $parked && (file_exists($live) || !@rename($parked, $live))) {
@@ -5963,20 +5968,17 @@ function devdback_rcopy($src, $dst)
         if (!is_dir($dst) && !wp_mkdir_p($dst)) {
             return false;
         }
-        $h = @opendir($src);
-        if (!$h) {
+        $names = devdback_dir_open($src);
+        if (!$names) {
+            $GLOBALS['devdback_copy_failed'] = $src;
             return false;
         }
         $ok = true;
-        while (($f = readdir($h)) !== false) {
-            if ($f === '.' || $f === '..') {
-                continue;
-            }
+        foreach ($names as $f) {
             if (!devdback_rcopy($src . '/' . $f, $dst . '/' . $f)) {
                 $ok = false;
             }
         }
-        closedir($h);
         return $ok;
     }
     if (is_file($src)) {
@@ -5985,13 +5987,18 @@ function devdback_rcopy($src, $dst)
         }
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy
         if (!@copy($src, $dst)) {
+            $GLOBALS['devdback_copy_failed'] = $src;
             return false;
         }
         clearstatcache(true, $dst);
         // A copy that stopped short of the source size did not copy the file.
         return filesize($src) === filesize($dst);
     }
-    return true;
+    if (!file_exists($src)) {
+        $GLOBALS['devdback_copy_failed'] = $src; // a name the folder lists and PHP may not look at: it is not copied, and that is said
+        return false;
+    }
+    return true; // (a socket or a pipe: nothing to copy)
 }
 
 
@@ -6098,19 +6105,14 @@ function devdback_rdelete($path, $stop_on_lost = false)
         return;
     }
     if (is_dir($path)) {
-        $h = @opendir($path);
-        if ($h) {
-            while (($f = readdir($h)) !== false) {
-                if ($f === '.' || $f === '..') {
-                    continue;
-                }
-                devdback_rdelete($path . '/' . $f, $stop_on_lost);
-                if (function_exists('devdback_lease_touch')) {
-                    devdback_lease_touch(); // a big folder: the worker's lease and the operation lock stay alive (one write per 10 s at most)
-                }
+        $names = devdback_dir_open($path);
+        foreach ($names ? $names : array() as $f) {
+            devdback_rdelete($path . '/' . $f, $stop_on_lost);
+            if (function_exists('devdback_lease_touch')) {
+                devdback_lease_touch(); // a big folder: the worker's lease and the operation lock stay alive (one write per 10 s at most)
             }
-            closedir($h);
         }
+        unset($names); // (closed before the folder goes: Windows keeps a folder that is still open)
         // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- removing our own bounded staging tree.
         @rmdir($path);
     } elseif (is_file($path)) {
@@ -6118,23 +6120,26 @@ function devdback_rdelete($path, $stop_on_lost = false)
     }
 }
 
-/** Copy a directory's children into $dst, skipping one basename. */
+/** Copy a directory's children into $dst, skipping one basename. False when a folder could not be read or an entry not be copied. */
 function devdback_copy_dir_children($src, $dst, $excl)
 {
     if (!is_dir($dst)) {
         wp_mkdir_p($dst);
     }
-    $h = @opendir($src);
-    if (!$h) {
-        return;
+    $names = devdback_dir_open($src);
+    if (!$names) {
+        return false;
     }
-    while (($f = readdir($h)) !== false) {
-        if ($f === '.' || $f === '..' || ($excl !== '' && $f === $excl)) {
+    $ok = true;
+    foreach ($names as $f) {
+        if ($excl !== '' && $f === $excl) {
             continue;
         }
-        devdback_rcopy($src . '/' . $f, $dst . '/' . $f);
+        if (!devdback_rcopy($src . '/' . $f, $dst . '/' . $f)) {
+            $ok = false;
+        }
     }
-    closedir($h);
+    return $ok;
 }
 
 /* --------------------------------------------------------------------- status */

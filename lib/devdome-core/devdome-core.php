@@ -20,7 +20,7 @@ if (defined('DEVDCOREV1_LOADED')) {
     return; // a higher/equal version already loaded the library
 }
 define('DEVDCOREV1_LOADED', true);
-define('DEVDCOREV1_VERSION', '1.7.18');
+define('DEVDCOREV1_VERSION', '1.7.20');
 
 if (!defined('DEVDCOREV1_FEED_ENDPOINT')) {
     define('DEVDCOREV1_FEED_ENDPOINT', 'https://api.devdome.com/bot-protection');
@@ -68,14 +68,20 @@ if (!function_exists('devdcorev1_get_feeds')) {
             $feeds = array();
         }
 
+        $got = 0; // feeds that arrived usable: only a complete refresh counts as fresh (a failed one is retried in 10 minutes)
+
         // /list — verified-bot UA patterns (lowercased substrings; these are the "good bot" names too)
         $r = wp_remote_get(DEVDCOREV1_FEED_ENDPOINT . '/list', array('timeout' => 10));
         if (!is_wp_error($r) && (int) wp_remote_retrieve_response_code($r) === 200) {
             $d = json_decode(wp_remote_retrieve_body($r), true);
             if (is_array($d) && !empty($d['patterns']) && is_array($d['patterns'])) {
-                $feeds['patterns'] = array_values(array_filter(array_map(function ($p) {
-                    return strtolower(trim((string) $p));
+                $pats = array_values(array_filter(array_map(function ($p) {
+                    return is_string($p) ? strtolower(trim($p)) : '';
                 }, $d['patterns'])));
+                if ($pats) { // a list without one usable line is a broken answer: the last good one stays
+                    $feeds['patterns'] = $pats;
+                    $got++;
+                }
             }
         }
 
@@ -86,9 +92,14 @@ if (!function_exists('devdcorev1_get_feeds')) {
             if (is_array($d2) && !empty($d2['asns']) && is_array($d2['asns'])) {
                 $map = array();
                 foreach ($d2['asns'] as $a) {
-                    $map[(int) $a] = 1;
+                    if ((is_int($a) || (is_string($a) && ctype_digit($a))) && (float) $a >= 1 && (float) $a <= 4294967295) {
+                        $map[ltrim((string) $a, '0')] = 1; // (a number as the key; on a 32-bit PHP the high ones stay text)
+                    }
                 }
-                $feeds['asns'] = $map;
+                if ($map) {
+                    $feeds['asns'] = $map;
+                    $got++;
+                }
             }
         }
 
@@ -113,10 +124,15 @@ if (!function_exists('devdcorev1_get_feeds')) {
                 if (!empty($idx['v6'])) {
                     $feeds['drop_v6'] = $idx['v6']; // [base64(packed prefix), bits]
                 }
+                if (!empty($idx['v4']) || !empty($idx['v6'])) {
+                    $got++;
+                }
             }
         }
 
-        $feeds['fetched'] = time();
+        if (3 === $got) {
+            $feeds['fetched'] = time(); // a failed download keeps the old time, so the feed stays due
+        }
         update_option('devdcorev1_feeds', $feeds, false);
 
         return $feeds;

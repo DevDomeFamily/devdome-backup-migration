@@ -99,7 +99,7 @@ function devdback_shadow_table_name($shadow_prefix, $bare)
 }
 
 /**
- * THREE PHP FUNCTIONS A HOST MAY HAVE SWITCHED OFF (wp.org simulation, 25 Nov 2026). PHP 8 removes a disabled function
+ * FOUR PHP FUNCTIONS A HOST MAY HAVE SWITCHED OFF (wp.org simulation, 25 Nov 2026). PHP 8 removes a disabled function
  * altogether: calling it stops the request with "undefined function", and "@" does not help. Each of these answers
  * what the function itself answers when it fails (false), which every caller already handles: "cannot measure", or
  * nothing found.
@@ -117,6 +117,98 @@ function devdback_disk_total($dir)
 function devdback_glob($pattern, $flags = 0)
 {
     return function_exists('glob') ? @glob((string) $pattern, (int) $flags) : false;
+}
+
+/** scandir(), also where a host has switched it off. false = the folder could not be listed, never an empty list. */
+function devdback_scandir($dir)
+{
+    if (function_exists('scandir')) {
+        return @scandir((string) $dir);
+    }
+    $names = ('' !== (string) $dir && is_dir((string) $dir)) ? devdback_dir_open($dir) : false;
+    if (!$names) {
+        return false;
+    }
+    $out = array('.', '..');
+    foreach ($names as $name) {
+        $out[] = $name;
+    }
+    sort($out, SORT_STRING);
+    return $out;
+}
+
+/**
+ * The names in a folder one after the other (without "." and ".."), for work on trees: a folder of 100,000 pictures is
+ * never held in memory as a list, as scandir() would. false = the folder could not be opened.
+ */
+function devdback_dir_open($dir)
+{
+    if (function_exists('opendir') && function_exists('readdir') && function_exists('closedir')) {
+        $h = @opendir((string) $dir);
+        return $h ? devdback_dir_names($h) : false;
+    }
+    try {
+        $it = new FilesystemIterator((string) $dir, FilesystemIterator::SKIP_DOTS);
+    } catch (Throwable $e) {
+        return false;
+    }
+    return $it instanceof Traversable ? devdback_dir_names($it) : false; // (a class a host switched off gives an empty object)
+}
+
+/** The names themselves, out of an open folder handle or PHP's folder iterator. */
+function devdback_dir_names($from)
+{
+    if (is_object($from)) {
+        foreach ($from as $entry) {
+            yield $entry->getFilename();
+        }
+        return;
+    }
+    while (false !== ($name = readdir($from))) {
+        if ('.' !== $name && '..' !== $name) {
+            yield $name;
+        }
+    }
+    closedir($from);
+}
+
+// A folder name as glob() text that matches only itself (21 Dec 2026): glob() reads [ ] * ? in a path as a pattern, so a
+// site under "/home/a[1]/" found nothing, or the folder of another site ("/home/a1/"). "[[]" is a class holding
+// only "[": it works on Linux and on Windows alike, where a backslash would be read as a folder separator.
+function devdback_glob_literal($path)
+{
+    return strtr((string) $path, array('[' => '[[]', '*' => '[*]', '?' => '[?]'));
+}
+
+/**
+ * The restore records of the sites of a network (<root>/site-<n>/.restore-job.json). null = the storage folder or the
+ * folder of one site could not be listed: "cannot look" is not "no restore", and a caller that deletes must not read it
+ * as that (22 Dec 2026). $skip_unreadable is for a list on a screen: what can be read is shown. Lists the folders, where glob() and file_exists() answer the same for "not there" and "failed".
+ */
+function devdback_site_restore_records($root, $skip_unreadable = false)
+{
+    $root = rtrim(str_replace('\\', '/', (string) $root), '/');
+    $sites = $root !== '' ? devdback_scandir($root) : false;
+    if (!is_array($sites)) {
+        return null;
+    }
+    $out = array();
+    foreach ($sites as $site) {
+        if (!preg_match('/^site-\d+$/', $site) || is_file($root . '/' . $site)) {
+            continue;
+        }
+        $in = devdback_scandir($root . '/' . $site);
+        if (!is_array($in)) {
+            if ($skip_unreadable) {
+                continue;
+            }
+            return null;
+        }
+        if (in_array('.restore-job.json', $in, true)) {
+            $out[] = $root . '/' . $site . '/.restore-job.json';
+        }
+    }
+    return $out;
 }
 
 /**

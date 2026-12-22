@@ -53,7 +53,7 @@ function devdback_cov_measure()
             }
         }
     }
-    $items = is_dir($dir) ? @scandir($dir) : array();
+    $items = is_dir($dir) ? devdback_scandir($dir) : array();
     foreach (is_array($items) ? $items : array() as $item) {
         $path = $dir . '/' . $item;
         if ($item === '.' || $item === '..' || isset($listed[$item]) || is_link($path)) {
@@ -325,13 +325,13 @@ function devdback_cov_measure_gone()
     }
     $bytes = 0;
     $count = 0;
-    foreach ((array) devdback_glob($root . '/site-*', GLOB_ONLYDIR) as $dir) {
+    foreach ((array) devdback_glob(devdback_glob_literal($root) . '/site-*', GLOB_ONLYDIR) as $dir) {
         $dir = str_replace('\\', '/', (string) $dir);
         if (!preg_match('#/site-(\d{1,10})$#', $dir, $m) || isset($ids[(int) $m[1]]) || is_link($dir)) {
             continue;
         }
         $bytes += (int) devdback_dir_size($dir);
-        $count += count((array) devdback_glob($dir . '/backup-*.ddbak'));
+        $count += count((array) devdback_glob(devdback_glob_literal($dir) . '/backup-*.ddbak'));
     }
     update_site_option('devdback_cov_gone', array('bytes' => $bytes, 'count' => $count, 'ts' => time()));
 }
@@ -524,7 +524,7 @@ function devdback_cov_waiting_sites()
 {
     $out = array();
     $root = rtrim(str_replace('\\', '/', (string) devdback_storage_root()), '/');
-    foreach (($root !== '' && is_dir($root)) ? (array) devdback_glob($root . '/site-*/.restore-job.json') : array() as $file) {
+    foreach (($root !== '' && is_dir($root)) ? (array) devdback_site_restore_records($root, true) : array() as $file) {
         if (preg_match('#/site-(\d{1,10})/\.restore-job\.json$#', str_replace('\\', '/', (string) $file), $m) && in_array(devdback_ms_restore_waiting((int) $m[1]), array('needs_review', 'unreadable'), true)) {
             $out[] = (int) $m[1];
         }

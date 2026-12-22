@@ -2,7 +2,7 @@
 /*
 Plugin Name: DevDome Backup & Migration - Emergency Recovery
 Description: No-login emergency recovery + Safe Mode. Installed ONLY when the administrator explicitly enables it in DevDome Backup & Migration > Settings. Does nothing unless the emergency recovery link is opened. Delete this file at any time to disable it.
-Version: 2.5
+Version: 2.6
 */
 
 /*
@@ -93,12 +93,12 @@ function devdback_emergency_storage_dir()
     $root_dir = rtrim(str_replace('\\', '/', (string) $devdback_efs->abspath()), '/');
     $looked = array();
     // (a host may have switched glob() off: PHP 8 then stops with "undefined function", which "@" does not catch)
-    foreach ((function_exists('glob') && '' !== $content_dir) ? (array) @glob($content_dir . '/devdback-*', GLOB_ONLYDIR) : array() as $dir) {
+    foreach ((function_exists('glob') && '' !== $content_dir) ? (array) @glob(strtr($content_dir, array('[' => '[[]', '*' => '[*]', '?' => '[?]')) . '/devdback-*', GLOB_ONLYDIR) : array() as $dir) {
         $looked[] = (string) $dir;
     }
     $beside = dirname($root_dir);
     if ($beside !== '' && $beside !== '.' && $beside !== '/') {
-        foreach (function_exists('glob') ? (array) @glob($beside . '/devdback-*', GLOB_ONLYDIR) : array() as $dir) {
+        foreach (function_exists('glob') ? (array) @glob(strtr($beside, array('[' => '[[]', '*' => '[*]', '?' => '[?]')) . '/devdback-*', GLOB_ONLYDIR) : array() as $dir) {
             $looked[] = (string) $dir;
         }
     }
@@ -422,3 +422,5 @@ function devdback_emergency_abort_swap($journal)
     $wpdb->suppress_errors($suppressed);
     return 0 === $failed;
 }
+
+// DevDome Backup & Migration: end of file (a copy without this line is cut off and is never installed).

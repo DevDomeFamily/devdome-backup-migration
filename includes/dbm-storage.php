@@ -206,7 +206,7 @@ function devdback_storage_mark($root)
     $id = devdback_storage_install_id();
     $text = 'db:' . $id['db'] . "\nat:" . $id['at'] . "\n";
     foreach (array_unique(array(dirname($root), rtrim(str_replace('\\', '/', devdback_content_dir()), '/'), dirname(rtrim(str_replace('\\', '/', devdback_wp_root()), '/')))) as $parent) {
-        foreach ((array) devdback_glob($parent . '/devdback-*/.install') as $other) {
+        foreach ((array) devdback_glob(devdback_glob_literal($parent) . '/devdback-*/.install') as $other) {
             $other = str_replace('\\', '/', (string) $other);
             if ('' === $other || dirname($other) === $root || is_link($other) || is_link(dirname($other)) || !is_file($other)) {
                 continue;
@@ -1016,7 +1016,7 @@ function devdback_recompute_disk()
 function devdback_dir_size($dir)
 {
     $size = 0;
-    $items = @scandir($dir);
+    $items = devdback_scandir($dir);
     if (!is_array($items)) {
         return 0;
     }
@@ -1153,8 +1153,9 @@ function devdback_prune_archive_intact($file, $entry, $seconds = 20)
 function devdback_displaced_sweep()
 {
     $root = devdback_storage_dir();
-    foreach ((array) devdback_glob($root . '/displaced-week-*', GLOB_ONLYDIR) as $d) {
-        if (is_link($d) || !preg_match('/-(\d{9,11})$/', (string) $d, $m) || (time() - (int) $m[1]) < 7 * DAY_IN_SECONDS) {
+    foreach ((array) devdback_glob(devdback_glob_literal($root) . '/displaced-week-*', GLOB_ONLYDIR) as $d) {
+        // (the whole name this plugin gives, a point's id of 20 hexadecimal digits and the time: a folder that only starts alike is somebody else's)
+        if (is_link($d) || !preg_match('/^displaced-week-[0-9a-f]{20}-(\d{9,11})\z/', substr((string) $d, (int) strrpos((string) $d, '/') + 1), $m) || (time() - (int) $m[1]) < 7 * DAY_IN_SECONDS) {
             continue;
         }
         devdback_rdelete($d);
@@ -1196,7 +1197,7 @@ function devdback_reconcile_orphans()
         }
     }
     $root = devdback_storage_dir();
-    foreach ((array) @scandir($root) as $item) {
+    foreach ((array) devdback_scandir($root) as $item) {
         if (strpos((string) $item, 'rp-') !== 0 || substr((string) $item, -8) === '.staging' || !is_dir($root . '/' . $item)) {
             continue;
         }
@@ -1235,7 +1236,7 @@ function devdback_reconcile_orphans()
     // snapshot that is still running.
     $root = devdback_storage_dir();
     if (is_dir($root)) {
-        foreach ((array) @scandir($root) as $item) {
+        foreach ((array) devdback_scandir($root) as $item) {
             // THE PLUGIN'S OWN working folder of a restore point (rp-<id>.staging), not any entry that ends in
             // ".staging": in a folder the owner chose for storage, a folder of theirs with such a name went with
             // the abandoned ones (audit of 25 Nov 2026, F2).
@@ -1399,7 +1400,7 @@ function devdback_dir_has_entries($dir)
     if (!is_dir($dir)) {
         return false;
     }
-    foreach ((array) @scandir($dir) as $item) {
+    foreach ((array) devdback_scandir($dir) as $item) {
         if ($item !== '.' && $item !== '..') {
             return true;
         }
@@ -1431,7 +1432,7 @@ function devdback_rrmdir($dir)
         }
         return;
     }
-    foreach ((array) @scandir($dir) as $item) {
+    foreach (devdback_scandir($dir) ?: array() as $item) {
         if ($item === '.' || $item === '..') {
             continue;
         }

@@ -197,8 +197,8 @@ function devdback_option_delete( $key ) {
 function devdback_finish( array $args ) {
 	if ( devdback_db_guard_active() ) {
 		foreach ( array_keys( $args ) as $k ) {
-			if ( 0 === strpos( (string) $k, 'dbm_' ) && 'dbm_tab' !== $k ) {
-				unset( $args[ $k ] ); // a "done" flag over a failed query is a lie
+			if ( 0 === strpos( (string) $k, 'dbm_' ) && 'dbm_tab' !== $k && 'failed' !== $args[ $k ] ) {
+				unset( $args[ $k ] ); // a "done" flag over a failed query is a lie; a "failed" one stays, it names the field
 			}
 		}
 		$args['dbm_error'] = 'db';
